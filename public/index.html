@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Al Día</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Una sola columna de lectura: lista con líneas finas, agrupada por día, con un final explícito. */
+:root {
+  --bg: #f2f5f3; --surface: #ffffff; --ink: #15201c; --muted: #5b6a64; --line: #d9e0dc;
+  --accent: #0a6b5b; --accent-soft: #dcefe9; --new: #b4530a;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1514; --surface: #171f1d; --ink: #e5ecea; --muted: #93a39d; --line: #26312e;
+    --accent: #56c7b1; --accent-soft: #17302b; --new: #f0a35e; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--body);
+  padding-block: 0 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 44rem; margin: 0 auto; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+header { padding-block: 2rem 1rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+h1 { font: 700 2rem/1 var(--display); margin: 0; letter-spacing: -.02em; }
+.status { color: var(--muted); font-size: .875rem; margin: 0; flex: 1 1 14rem; }
+.status b { color: var(--new); font-weight: 600; }
+.reload { font: 500 .875rem var(--body); color: var(--accent); background: none; border: 1px solid var(--line);
+  border-radius: 999px; padding: .4rem .9rem; cursor: pointer; }
+.reload:hover { border-color: var(--accent); }
+.reload[disabled] { opacity: .5; cursor: default; }
+
+nav { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-block: .6rem; border-bottom: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: .5rem; }
+.row { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; }
+.row::-webkit-scrollbar { display: none; }
+.chip { flex: none; font: 500 .875rem var(--body); color: var(--muted); background: none; border: 1px solid transparent;
+  border-radius: 999px; padding: .35rem .8rem; cursor: pointer; white-space: nowrap; }
+.chip:hover { color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.chip small { font-size: .75rem; opacity: .75; margin-left: .25rem; font-variant-numeric: tabular-nums; }
+.row.minor .chip { font-size: .8125rem; padding: .2rem .7rem; }
+
+h2 { font: 700 .8125rem var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+  margin: 2rem 0 .25rem; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { border-bottom: 1px solid var(--line); }
+.item { display: flex; gap: 1rem; padding: .9rem 0; text-decoration: none; }
+.item > div { min-width: 0; flex: 1; }
+.meta { display: flex; flex-wrap: wrap; gap: .1rem .5rem; align-items: center; font-size: .8125rem; color: var(--muted); }
+.src { color: var(--accent); font-weight: 600; }
+.dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--new); flex: none; }
+.time { font-variant-numeric: tabular-nums; }
+.title { font: 500 1.0625rem/1.35 var(--body); margin: .15rem 0 0; text-wrap: pretty; overflow-wrap: anywhere; }
+.item:hover .title { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.item:visited .title { color: var(--muted); }
+.sum { font-size: .875rem; color: var(--muted); margin: .2rem 0 0; overflow-wrap: anywhere; }
+.thumb { flex: none; width: 7.5rem; aspect-ratio: 16/9; object-fit: cover; border-radius: 6px; background: var(--line); align-self: flex-start; }
+@media (max-width: 30rem) { .thumb { width: 5.5rem; } h1 { font-size: 1.75rem; } }
+
+.end { margin-top: 2.5rem; padding: 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; text-align: center; }
+.end strong { display: block; font: 700 1.25rem var(--display); }
+.end p { margin: .35rem 0 0; color: var(--muted); font-size: .9375rem; }
+.end button { margin-top: 1rem; }
+.note { color: var(--muted); padding: 3rem 0; text-align: center; }
+@media (prefers-reduced-motion: no-preference) { .note.loading::after { content: "…"; animation: blink 1.2s infinite; } }
+@keyframes blink { 50% { opacity: .2; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Al Día</h1>
+    <p class="status" id="status">Leyendo las fuentes</p>
+    <button class="reload" id="reload" type="button">Actualizar</button>
+  </header>
+  <nav aria-label="Filtros">
+    <div class="row" id="sections"></div>
+    <div class="row minor" id="langs"></div>
+  </nav>
+  <main id="list"><p class="note loading">Leyendo las fuentes</p></main>
+</div>
+<script>
+const SECTIONS = [
+  ['todo', 'Todo'], ['divulgadores', 'Divulgadores'], ['personas', 'Personas'], ['resumen', 'Resúmenes'],
+  ['laboratorios', 'Laboratorios'], ['construyendo', 'Construyendo'], ['ciencia', 'Ciencia'],
+];
+const LANGS = [['todos', 'Español e inglés'], ['es', 'Solo español'], ['en', 'Solo inglés']];
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+const state = { section: store.get('section') || 'todo', lang: store.get('lang') || 'todos', week: false, data: null };
+
+// "Última visita": lo que llegó después de la vez anterior que abriste la página se marca como nuevo.
+let since = Number(store.get('lastVisit')) || 0;
+const session = (() => { try { return sessionStorage; } catch { return null; } })();
+if (session && session.getItem('since')) since = Number(session.getItem('since'));
+else if (session) session.setItem('since', String(since));
+
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const fmtTime = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' });
+const fmtDay = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' });
+const dayKey = (d) => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+function dayLabel(d) {
+  const now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+  if (dayKey(d) === dayKey(now)) return 'Hoy';
+  if (dayKey(d) === dayKey(y)) return 'Ayer';
+  return fmtDay.format(d);
+}
+function ago(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 2) return 'ahora mismo';
+  if (m < 60) return 'hace ' + m + ' min';
+  const h = Math.round(m / 60);
+  if (h < 24) return 'hace ' + h + ' h';
+  return 'hace ' + Math.round(h / 24) + ' d';
+}
+
+function chips(box, list, key, counts) {
+  box.replaceChildren(...list.map(([id, label]) => {
+    const b = el('button', 'chip', label);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(state[key] === id));
+    if (counts && counts[id]) b.append(el('small', '', counts[id]));
+    b.onclick = () => { state[key] = id; store.set(key, id); render(); };
+    return b;
+  }));
+}
+
+function render() {
+  const d = state.data;
+  if (!d) return;
+  const langOk = (i) => state.lang === 'todos' || i.lang === state.lang;
+  const cutoff = Date.now() - (state.week ? 7 : 2) * 864e5;
+  const inLang = d.items.filter(langOk);
+  const isNew = (i) => since && Date.parse(i.date) > since;
+
+  const counts = { todo: 0 };
+  for (const i of inLang) if (isNew(i)) { counts.todo++; counts[i.section] = (counts[i.section] || 0) + 1; }
+  chips(document.getElementById('sections'), SECTIONS, 'section', counts);
+  chips(document.getElementById('langs'), LANGS, 'lang');
+
+  const status = document.getElementById('status');
+  status.replaceChildren();
+  if (since && counts.todo) status.append(el('b', '', counts.todo + (counts.todo === 1 ? ' nueva' : ' nuevas')), ' desde tu última visita · ');
+  else if (since) status.append('Nada nuevo desde tu última visita · ');
+  status.append('actualizado ' + ago(Date.parse(d.updated)));
+
+  const all = inLang.filter((i) => state.section === 'todo' || i.section === state.section);
+  const items = all.filter((i) => Date.parse(i.date) >= cutoff);
+  const list = document.getElementById('list');
+  list.replaceChildren();
+
+  let ul, last;
+  for (const i of items) {
+    const date = new Date(i.date);
+    if (dayKey(date) !== last) {
+      last = dayKey(date);
+      list.append(el('h2', '', dayLabel(date)));
+      ul = el('ul');
+      list.append(ul);
+    }
+    const a = el('a', 'item');
+    if (/^https:\/\//.test(i.link)) { a.href = i.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    const body = el('div');
+    const meta = el('div', 'meta');
+    if (isNew(i)) { const dot = el('span', 'dot'); dot.title = 'Nuevo'; meta.append(dot); }
+    meta.append(el('span', 'src', i.source), el('span', 'time', fmtTime.format(date)));
+    body.append(meta, el('p', 'title', i.title));
+    if (i.summary) body.append(el('p', 'sum', i.summary));
+    a.append(body);
+    if (i.thumb && /^https:\/\/i\.ytimg\.com\//.test(i.thumb)) {
+      const img = el('img', 'thumb'); img.src = i.thumb; img.alt = ''; img.loading = 'lazy'; a.append(img);
+    }
+    const li = el('li'); li.append(a); ul.append(li);
+  }
+
+  const end = el('div', 'end');
+  const older = all.length - items.length;
+  if (!items.length) end.append(el('strong', '', 'Nada en los últimos dos días'), el('p', '', 'Esta sección ha estado tranquila.'));
+  else end.append(el('strong', '', 'Eso es todo. Ya estás al día.'), el('p', '', 'No hay más que ver aquí. Puedes cerrar la pestaña.'));
+  if (!state.week && older > 0) {
+    const b = el('button', 'reload', 'Ver el resto de la semana (' + older + ')');
+    b.type = 'button';
+    b.onclick = () => { state.week = true; render(); };
+    end.append(b);
+  }
+  list.append(end);
+  if (d.failed && d.failed.length) list.append(el('p', 'sum', 'Sin respuesta esta vez: ' + d.failed.join(', ') + '.'));
+}
+
+async function load() {
+  const btn = document.getElementById('reload');
+  btn.disabled = true;
+  try {
+    const r = await fetch('data.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    state.data = await r.json();
+    render();
+    store.set('lastVisit', String(Date.now()));
+  } catch (e) {
+    if (!state.data) document.getElementById('list').replaceChildren(el('p', 'note', 'No se pudieron leer las fuentes. Revisa tu conexión y pulsa Actualizar.'));
+    document.getElementById('status').textContent = 'No se pudo actualizar';
+  }
+  btn.disabled = false;
+}
+document.getElementById('reload').onclick = load;
+// Al volver a la pestaña después de un rato, se actualiza solo.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000) load();
+});
+load();
+</script>
+</body>
+</html>
