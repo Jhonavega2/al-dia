@@ -93,7 +93,11 @@ async function collect() {
   const failed = [];
   const lists = await Promise.all(feeds.map(async (feed) => {
     try {
-      const items = await fetchOne(feed, Math.floor(since / 1000));
+      const sec = Math.floor(since / 1000);
+      const items = await fetchOne(feed, sec).catch(async () => {   // un segundo intento tras una pausa
+        await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500));
+        return fetchOne(feed, sec);
+      });
       return items
         .filter((i) => Date.parse(i.date) >= since && Date.parse(i.date) <= Date.now() + 36e5)
         .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
