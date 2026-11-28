@@ -24,6 +24,8 @@ jobs:
         with:
           node-version: 22
       - run: node build.js
+        env:
+          PREV_URL: https://jhonavega2.github.io/al-dia/data.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

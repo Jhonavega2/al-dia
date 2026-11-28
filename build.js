@@ -84,10 +84,12 @@ async function fetchOne(feed, since) {
     signal: AbortSignal.timeout(15000),
   });
   if (!r.ok) throw new Error('HTTP ' + r.status);
-  return parseFeed(await r.text(), feed);
+  const items = parseFeed(await r.text(), feed);
+  if (!items.length) throw new Error('vacío');   // respuesta sin entradas: se trata como fallo
+  return items;
 }
 
-async function collect() {
+async function collect(prev) {
   const feeds = JSON.parse(fs.readFileSync(path.join(__dirname, 'feeds.json'), 'utf8'));
   const since = Date.now() - DAYS * 864e5;
   const failed = [];
@@ -108,8 +110,10 @@ async function collect() {
       return [];
     }
   }));
+  // Si una fuente falla esta vez, se conserva lo que trajo en la lectura anterior.
+  const kept = ((prev && prev.items) || []).filter((i) => failed.includes(i.source) && Date.parse(i.date) >= since);
   const seen = new Set();
-  const items = lists.flat()
+  const items = lists.flat().concat(kept)
     .filter((i) => !seen.has(i.link) && seen.add(i.link))
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   return { updated: new Date().toISOString(), sources: feeds.length, failed, items };
@@ -118,7 +122,11 @@ async function collect() {
 module.exports = { collect };
 
 if (require.main === module) {
-  collect().then((data) => {
+  const prevUrl = process.env.PREV_URL;
+  const prev = prevUrl
+    ? fetch(prevUrl, { signal: AbortSignal.timeout(15000) }).then((r) => r.json()).catch(() => null)
+    : Promise.resolve(null);
+  prev.then(collect).then((data) => {
     fs.writeFileSync(path.join(__dirname, 'public', 'data.json'), JSON.stringify(data));
     console.log(data.items.length + ' entradas de ' + (data.sources - data.failed.length) + '/' + data.sources + ' fuentes');
     if (data.failed.length) console.log('Sin respuesta: ' + data.failed.join(', '));
