@@ -72,6 +72,9 @@ li { border-bottom: 1px solid var(--line); }
 .end strong { display: block; font: 700 1.25rem var(--display); }
 .end p { margin: .35rem 0 0; color: var(--muted); font-size: .9375rem; }
 .end button { margin-top: 1rem; }
+.trino .title { font-weight: 400; font-size: 1rem; line-height: 1.5; }
+.trino .time { display: none; }
+.about { color: var(--muted); font-size: .875rem; margin: 1.25rem 0 0; }
 .note { color: var(--muted); padding: 3rem 0; text-align: center; }
 @media (prefers-reduced-motion: no-preference) { .note.loading::after { content: "…"; animation: blink 1.2s infinite; } }
 @keyframes blink { 50% { opacity: .2; } }
@@ -93,7 +96,7 @@ li { border-bottom: 1px solid var(--line); }
 <script>
 const SECTIONS = [
   ['todo', 'Todo'], ['divulgadores', 'Divulgadores'], ['personas', 'Personas'], ['resumen', 'Resúmenes'],
-  ['laboratorios', 'Laboratorios'], ['construyendo', 'Construyendo'], ['ciencia', 'Ciencia'],
+  ['laboratorios', 'Laboratorios'], ['construyendo', 'Construyendo'], ['ciencia', 'Ciencia'], ['trinos', 'Trinos de X'],
 ];
 const LANGS = [['todos', 'Español e inglés'], ['es', 'Solo español'], ['en', 'Solo inglés']];
 const store = {
@@ -161,7 +164,8 @@ function render() {
   const isNew = (i) => since && Date.parse(i.date) > since;
 
   const counts = { todo: 0 };
-  for (const i of inLang) if (isNew(i)) { counts.todo++; counts[i.section] = (counts[i.section] || 0) + 1; }
+  // Los trinos son muchos: viven solo en su pestaña y no cuentan en "Todo".
+  for (const i of inLang) if (isNew(i)) { if (i.section !== 'trinos') counts.todo++; counts[i.section] = (counts[i.section] || 0) + 1; }
   chips(document.getElementById('sections'), SECTIONS, 'section', counts);
   chips(document.getElementById('langs'), LANGS, 'lang');
 
@@ -171,10 +175,12 @@ function render() {
   else if (since) status.append('Nada nuevo desde tu última visita · ');
   status.append('actualizado ' + ago(Date.parse(d.updated)));
 
-  const all = inLang.filter((i) => state.section === 'todo' || i.section === state.section);
+  const trinos = state.section === 'trinos';
+  const all = (trinos ? d.items : inLang).filter((i) => (state.section === 'todo' ? i.section !== 'trinos' : i.section === state.section));
   const items = all.filter((i) => Date.parse(i.date) >= cutoff);
   const list = document.getElementById('list');
   list.replaceChildren();
+  if (trinos) list.append(el('p', 'about', 'Los trinos de IA más comentados de cada día, resumidos en inglés por el boletín AINews. No es el texto literal; el enlace lleva al trino original.'));
 
   let ul, last;
   for (const i of items) {
@@ -187,7 +193,8 @@ function render() {
     }
     const a = el('a', 'item');
     if (/^https:\/\//.test(i.link)) { a.href = i.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
-    a.append(avatar(i.source, d.avatars || {}));
+    a.append(avatar(i.source, i.avatar ? { [i.source]: i.avatar } : d.avatars || {}));
+    if (trinos) a.classList.add('trino');
     const body = el('div');
     const meta = el('div', 'meta');
     if (isNew(i)) { const dot = el('span', 'dot'); dot.title = 'Nuevo'; meta.append(dot); }

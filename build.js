@@ -33,7 +33,7 @@ function parseFeed(xml, feed) {
   const blocks = xml.match(/<(item|entry)[\s>][\s\S]*?<\/\1>/g) || [];
   const out = [];
   // Algunas listas (GitHub Trending) no fechan cada entrada: se usa la fecha del propio feed.
-  const head = xml.slice(0, xml.search(/<(item|entry)[s>]/));
+  const head = xml.slice(0, xml.search(/<(item|entry)[\s>]/));
   const feedDate = clean(tag(head, ['pubDate', 'updated', 'lastBuildDate']));
   for (const b of blocks) {
     const date = new Date(clean(tag(b, ['pubDate', 'published', 'updated', 'dc:date'])) || feedDate);
@@ -88,8 +88,42 @@ async function fetchOne(feed, since) {
   });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const xml = await r.text();
-  if (!/<(item|entry)[s>]/.test(xml)) throw new Error('vacío');   // respuesta sin entradas: se trata como fallo
-  return parseFeed(xml, feed);
+  if (!/<(item|entry)[\s>]/.test(xml)) throw new Error('vacío');   // respuesta sin entradas: se trata como fallo
+  return feed.kind === 'trinos' ? parseTrinos(xml) : parseFeed(xml, feed);
+}
+
+// AINews publica cada día un repaso de los trinos de IA más comentados: autor, resumen y enlace.
+// De ahí sale la pestaña de trinos, sin tocar X.
+const TRINOS_POR_DIA = 25;
+function parseTrinos(xml) {
+  const out = [];
+  const issues = (xml.match(/<item>[\s\S]*?<\/item>/g) || []).filter((b) => /<title>[^<]*AINews/.test(b));
+  for (const issue of issues) {
+    const date = new Date(clean(tag(issue, ['pubDate'])));
+    if (isNaN(date)) continue;
+    const body = decode(tag(issue, ['content:encoded']).replace(/<!\[CDATA\[|\]\]>/g, ''));
+    const start = body.search(/Twitter Recap/i);
+    if (start < 0) continue;
+    const end = body.indexOf('Reddit Recap', start);
+    const recap = body.slice(start, end < 0 ? undefined : end);
+    const re = /<p><b>([^<]+)<\/b><\/p>|<li><p>([\s\S]*?)<\/p>/g;
+    let m, theme = '', n = 0;
+    while ((m = re.exec(recap)) && n < TRINOS_POR_DIA) {
+      if (m[1]) { theme = clean(m[1]); continue; }
+      const a = m[2].match(/<a[^>]*href="(https:\/\/(?:x|twitter)\.com\/[A-Za-z0-9_]+\/status\/\d+)"[^>]*>\s*@([A-Za-z0-9_]+)\s*<\/a>/);
+      if (!a) continue;
+      out.push({
+        title: cut(clean(m[2]).replace(/\s+([:,.)])/g, '$1'), 420),
+        link: a[1],
+        date: new Date(date.getTime() - n * 1000).toISOString(),   // conserva el orden del repaso
+        summary: theme,
+        source: '@' + a[2],
+        avatar: 'https://unavatar.io/x/' + a[2],
+      });
+      n++;
+    }
+  }
+  return out;
 }
 
 async function collect(prev) {
@@ -107,14 +141,14 @@ async function collect(prev) {
         .filter((i) => Date.parse(i.date) >= since && Date.parse(i.date) <= Date.now() + 36e5)
         .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
         .slice(0, feed.max || PER_FEED)
-        .map((i) => ({ ...i, source: feed.name, section: feed.section, lang: feed.lang, kind: feed.kind }));
+        .map((i) => ({ ...i, source: i.source || feed.name, feed: feed.name, section: feed.section, lang: feed.lang, kind: feed.kind }));
     } catch (e) {
       failed.push(feed.name);
       return [];
     }
   }));
   // Si una fuente falla esta vez, se conserva lo que trajo en la lectura anterior.
-  const kept = ((prev && prev.items) || []).filter((i) => failed.includes(i.source) && Date.parse(i.date) >= since);
+  const kept = ((prev && prev.items) || []).filter((i) => failed.includes(i.feed || i.source) &&Date.parse(i.date) >= since);
   const seen = new Set();
   const items = lists.flat().concat(kept)
     .filter((i) => !seen.has(i.link) && seen.add(i.link))
