@@ -128,13 +128,13 @@ function ago(ms) {
 }
 
 function initials(name) {
-  const w = name.replace(/(.*?)|·.*$/g, '').trim().split(/s+/);
+  const w = name.replace(/\(.*?\)|·.*$/g, '').trim().split(/\s+/);
   return ((w[0] || '?')[0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
 }
 function avatar(source, map) {
   const fallback = () => { const s = el('span', 'ava', initials(source)); s.setAttribute('aria-hidden', 'true'); return s; };
   const url = map[source];
-  if (!url || !/^https:///.test(url)) return fallback();
+  if (!url || !url.startsWith('https://')) return fallback();
   const img = el('img', 'ava');
   img.src = url; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
   img.onerror = () => img.replaceWith(fallback());
