@@ -119,7 +119,9 @@ async function collect(prev) {
   const items = lists.flat().concat(kept)
     .filter((i) => !seen.has(i.link) && seen.add(i.link))
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
-  return { updated: new Date().toISOString(), sources: feeds.length, failed, items };
+  const avatars = {};
+  for (const f of feeds) if (f.avatar && !avatars[f.name]) avatars[f.name] = f.avatar;
+  return { updated: new Date().toISOString(), sources: feeds.length, failed, avatars, items };
 }
 
 module.exports = { collect };

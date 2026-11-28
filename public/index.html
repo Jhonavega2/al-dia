@@ -53,7 +53,10 @@ h2 { font: 700 .8125rem var(--body); letter-spacing: .08em; text-transform: uppe
 ul { list-style: none; margin: 0; padding: 0; }
 li { border-bottom: 1px solid var(--line); }
 .item { display: flex; gap: 1rem; padding: .9rem 0; text-decoration: none; }
+.item { gap: .8rem; }
 .item > div { min-width: 0; flex: 1; }
+.ava { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; object-fit: cover; background: var(--accent-soft); color: var(--accent);
+  display: grid; place-items: center; font: 600 .875rem var(--body); margin-top: .15rem; }
 .meta { display: flex; flex-wrap: wrap; gap: .1rem .5rem; align-items: center; font-size: .8125rem; color: var(--muted); }
 .src { color: var(--accent); font-weight: 600; }
 .dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--new); flex: none; }
@@ -124,6 +127,20 @@ function ago(ms) {
   return 'hace ' + Math.round(h / 24) + ' d';
 }
 
+function initials(name) {
+  const w = name.replace(/(.*?)|·.*$/g, '').trim().split(/s+/);
+  return ((w[0] || '?')[0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
+}
+function avatar(source, map) {
+  const fallback = () => { const s = el('span', 'ava', initials(source)); s.setAttribute('aria-hidden', 'true'); return s; };
+  const url = map[source];
+  if (!url || !/^https:///.test(url)) return fallback();
+  const img = el('img', 'ava');
+  img.src = url; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+  img.onerror = () => img.replaceWith(fallback());
+  return img;
+}
+
 function chips(box, list, key, counts) {
   box.replaceChildren(...list.map(([id, label]) => {
     const b = el('button', 'chip', label);
@@ -170,6 +187,7 @@ function render() {
     }
     const a = el('a', 'item');
     if (/^https:\/\//.test(i.link)) { a.href = i.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    a.append(avatar(i.source, d.avatars || {}));
     const body = el('div');
     const meta = el('div', 'meta');
     if (isNew(i)) { const dot = el('span', 'dot'); dot.title = 'Nuevo'; meta.append(dot); }
