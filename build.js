@@ -32,8 +32,11 @@ const cut = (s, n) => (s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '�
 function parseFeed(xml, feed) {
   const blocks = xml.match(/<(item|entry)[\s>][\s\S]*?<\/\1>/g) || [];
   const out = [];
+  // Algunas listas (GitHub Trending) no fechan cada entrada: se usa la fecha del propio feed.
+  const head = xml.slice(0, xml.search(/<(item|entry)[s>]/));
+  const feedDate = clean(tag(head, ['pubDate', 'updated', 'lastBuildDate']));
   for (const b of blocks) {
-    const date = new Date(clean(tag(b, ['pubDate', 'published', 'updated', 'dc:date'])));
+    const date = new Date(clean(tag(b, ['pubDate', 'published', 'updated', 'dc:date'])) || feedDate);
     if (isNaN(date)) continue;
     let link = clean(tag(b, ['link']));
     if (!/^https?:/.test(link)) {
@@ -84,9 +87,9 @@ async function fetchOne(feed, since) {
     signal: AbortSignal.timeout(15000),
   });
   if (!r.ok) throw new Error('HTTP ' + r.status);
-  const items = parseFeed(await r.text(), feed);
-  if (!items.length) throw new Error('vacío');   // respuesta sin entradas: se trata como fallo
-  return items;
+  const xml = await r.text();
+  if (!/<(item|entry)[s>]/.test(xml)) throw new Error('vacío');   // respuesta sin entradas: se trata como fallo
+  return parseFeed(xml, feed);
 }
 
 async function collect(prev) {
